@@ -181,25 +181,30 @@ void drawFilledTriangle(ProjectedVertex APoint, ProjectedVertex BPoint, Projecte
     Vec2 B = BPoint.point;
     Vec2 C = CPoint.point;
 
-    float Az = APoint.depth;
-    float Bz = BPoint.depth;
-    float Cz = CPoint.depth;
+    float AinvZ = 1.0f/APoint.depth;
+    float BinvZ = 1.0f/BPoint.depth;
+    float CinvZ = 1.0f/CPoint.depth;
 
-    // sortujemy wierzchołki rosnąco po y: A na górze, C na dole
+    float Ab = APoint.brightness;
+    float Bb = BPoint.brightness;
+    float Cb = CPoint.brightness;
+
     if (A.y > B.y) { 
         Vec2 tmp=A; A=B; B=tmp;
-        float ftmp=Az; Az=Bz; Bz=ftmp;
+        float ftmp=AinvZ; AinvZ=BinvZ; BinvZ=ftmp;
+        float tmpB = Ab; Ab = Bb; Bb=tmpB;
     }
     if (B.y > C.y) { 
         Vec2 tmp=B; B=C; C=tmp; 
-        float ftmp=Bz; Bz=Cz; Cz=ftmp;
+        float ftmp=BinvZ; BinvZ=CinvZ; CinvZ=ftmp;
+        float tmpB=Bb; Bb= Cb; Cb=tmpB;
     }
     if (A.y > B.y) { 
         Vec2 tmp=A; A=B; B=tmp; 
-        float ftmp=Az; Az=Bz; Bz=ftmp;
+        float ftmp=AinvZ; AinvZ=BinvZ; BinvZ=ftmp;
+        float tmpB=Ab; Ab=Bb; Bb=tmpB;
     }
 
-    // Zamiast ucinania ułamków, znajdujemy pierwszą fizyczną linię skanowania wewnątrz trójkąta.
     int y0 = ceilf(A.y);
     int y1 = ceilf(B.y);
     int y2 = ceilf(C.y);
@@ -209,57 +214,83 @@ void drawFilledTriangle(ProjectedVertex APoint, ProjectedVertex BPoint, Projecte
         float tAC = (C.y - A.y != 0) ? (y - A.y) / (C.y - A.y) : 0;
         float tAB = (B.y - A.y != 0) ? (y - A.y) / (B.y - A.y) : 0;
 
-        // Okrutnie, ale skutecznie wymuszamy wartości między 0 a 1.
         if(tAC < 0.0f) tAC = 0.0f; if(tAC > 1.0f) tAC = 1.0f;
         if(tAB < 0.0f) tAB = 0.0f; if(tAB > 1.0f) tAB = 1.0f;
 
         float xAC = A.x + tAC * (C.x - A.x);
         float xAB = A.x + tAB * (B.x - A.x);
 
-        float zAC = Az + tAC * (Cz - Az);
-        float zAB = Az + tAB * (Bz - Az);
+        float zAC = AinvZ + tAC * (CinvZ - AinvZ);
+        float zAB = AinvZ + tAB * (BinvZ - AinvZ);
 
-        float xStart, zStart, xEnd, zEnd;
+        float bAC =Ab+tAC*(Cb-Ab);
+        float bAB =Ab+tAB*(Bb-Ab);
+
+        float xStart, invZStart, xEnd, invZEnd;
+        float bStart, bEnd;
         if (xAC < xAB) {
-            xStart = xAC; zStart = zAC;
-            xEnd   = xAB; zEnd   = zAB;
+            xStart = xAC; invZStart = zAC;
+            xEnd   = xAB; invZEnd   = zAB;
+            bStart = bAC;
+            bEnd = bAB;
         } else {
-            xStart = xAB; zStart = zAB;
-            xEnd   = xAC; zEnd   = zAC;
+            xStart = xAB; invZStart = zAB;
+            xEnd   = xAC; invZEnd   = zAC;
+            bStart = bAB;
+            bEnd = bAC;
         }
-        
         int xStartInt = ceilf(xStart);
         int xEndInt = floorf(xEnd);
         
         for (int x = xStartInt; x <= xEndInt; x++) {
             float t = (xEnd - xStart != 0 ) ? (x - xStart) / (xEnd - xStart) : 0;
-            if(t < 0.0f) t = 0.0f; if(t > 1.0f) t = 1.0f;
-            float z = zStart + t * (zEnd - zStart);
-            writeDepthPixel((Vec2){x,y}, z, fillCol);
+
+            if(t < 0.0f) t = 0.0f; 
+            if(t > 1.0f) t = 1.0f;
+            
+            
+            float invZ = invZStart + t * (invZEnd - invZStart);
+            float z = 1.0f/invZ;
+            float b= bStart +t *(bEnd-bStart);
+            if(b<0) b=0; if(b>1) b=1;
+            Color px = (Color){fillCol.r *b, fillCol.g *b, fillCol.b*b, 255};
+            writeDepthPixel((Vec2){x,y}, z, px);
         }
     }
 
     // dół: krótka krawędź B->C, długa krawędź A->C
     for (int y = y1; y < y2; y++) {
         float tAC = (C.y - A.y != 0) ? (y - A.y) / (C.y - A.y) : 0;
-        float tBC = (C.y - B.y != 0) ? (y - B.y) / (C.y - B.y) : 0;
+        float tCb = (C.y - B.y != 0) ? (y - B.y) / (C.y - B.y) : 0;
 
         if(tAC < 0.0f) tAC = 0.0f; if(tAC > 1.0f) tAC = 1.0f;
-        if(tBC < 0.0f) tBC = 0.0f; if(tBC > 1.0f) tBC = 1.0f;
+        if(tCb < 0.0f) tCb = 0.0f; if(tCb > 1.0f) tCb = 1.0f;
 
         float xAC = A.x + tAC * (C.x - A.x);
-        float xBC = B.x + tBC * (C.x - B.x);
+        float xCb = B.x + tCb * (C.x - B.x);
 
-        float zAC = Az + tAC * (Cz - Az);
-        float zBC = Bz + tBC * (Cz - Bz);
+        float zAC = AinvZ + tAC * (CinvZ - AinvZ);
+        float zCb = BinvZ + tCb * (CinvZ - BinvZ);
+
+        /* float bAC = Ab + tAC * (Cb - Ab);
+        float bAB = Ab + tAB * (Bb - Ab);*/
+
+        float bAC = Ab+tAC*(Cb-Ab);
+        float bCb = Bb+tCb*(Cb-Bb);
         
-        float xStart, zStart, xEnd, zEnd;
-        if (xAC < xBC) {
-            xStart = xAC; zStart = zAC;
-            xEnd   = xBC; zEnd   = zBC;
+        float xStart, invZStart, xEnd, invZEnd;
+        float bStart, bEnd;
+
+        if (xAC < xCb) {
+            xStart = xAC; invZStart = zAC;
+            xEnd   = xCb; invZEnd   = zCb;
+            bStart = bAC;
+            bEnd= bCb;
         } else {
-            xStart = xBC; zStart = zBC;
-            xEnd   = xAC; zEnd   = zAC;
+            xStart = xCb; invZStart = zCb;
+            xEnd   = xAC; invZEnd   = zAC;
+            bStart = bCb;
+            bEnd = bAC;
         }
         
         int xStartInt = ceilf(xStart);
@@ -267,9 +298,16 @@ void drawFilledTriangle(ProjectedVertex APoint, ProjectedVertex BPoint, Projecte
         
         for (int x = xStartInt; x <= xEndInt; x++) {
             float t = (xEnd - xStart != 0 ) ? (x - xStart) / (xEnd - xStart) : 0;
-            if(t < 0.0f) t = 0.0f; if(t > 1.0f) t = 1.0f;
-            float z = zStart + t * (zEnd - zStart);
-            writeDepthPixel((Vec2){x,y}, z, fillCol);
+
+            if(t < 0.0f) t = 0.0f; 
+            if(t > 1.0f) t = 1.0f;
+
+            float invZ = invZStart + t * (invZEnd - invZStart);
+            float z = 1.0f/invZ;
+            float b = bStart+t*(bEnd-bStart);
+            if(b<0) b=0; if(b>1) b=1;
+            Color px = (Color){fillCol.r *b, fillCol.g *b, fillCol.b*b, 255};
+            writeDepthPixel((Vec2){x,y}, z, px);
         }
     }
 }

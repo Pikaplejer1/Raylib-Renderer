@@ -2,6 +2,7 @@
 #include "AllImports.h"
 
 #include "main.h"
+#include <string.h>
 
 
 
@@ -15,14 +16,28 @@ int faceCount;
 
 ProjectedVertex* projectedVertexToDraw = NULL;
 Vec3* depthVertices = NULL;
-Color* col = NULL;
+int* rVal = NULL; 
+int* gVal  = NULL;
+int* bVal = NULL;
 float* brightness = NULL;
+Vec3* vNormal = NULL;
+float* vBrighness = NULL;
+
 
 int rotationEnabled=0;
 
 void seedColour(){
+    int r=255;
+    int g=255;
+    int b=255;
     for(int i=0; i<faceCount; i++){
-        col[i] = getRandomColor();
+        // r = rand()%255+1;
+        // g = rand()%255+1;
+        // b = rand()%255+1;
+        rVal[i] = r;
+        gVal[i] = g;
+        bVal[i] = b;
+        
     }
 }
 
@@ -62,11 +77,31 @@ int mallocTheVertices(){
     if(projectedVertexToDraw == NULL )return -1;
     depthVertices = malloc(vertexCount*sizeof(Vec3));
     if(depthVertices == NULL )return -1;
-    col = malloc(faceCount*sizeof(Color));
-    brightness = malloc(faceCount*sizeof(float));
-    if(col == NULL )return -1;
     return 0;
 }
+
+int mallocTheColour(){
+    rVal = malloc(faceCount*sizeof(int));
+    if(rVal == NULL )return -1;
+    gVal = malloc(faceCount*sizeof(int));
+    if(gVal == NULL )return -1;
+    bVal = malloc(faceCount*sizeof(int));
+    if(bVal == NULL )return -1;
+
+    brightness = malloc(faceCount*sizeof(float));
+    if (brightness == NULL) return -1;
+    return 0;
+}
+
+int mallocTheVNormal(){
+    vNormal = malloc(vertexCount*sizeof(Vec3));
+    if(vNormal == NULL) return -1;
+    vBrighness = malloc(vertexCount*sizeof(Vec3));
+    if(vBrighness == NULL) return -1;
+
+    return 0;
+}
+
 
 Vec3 centreOfMass;
 Mat4 translationToCentre;
@@ -119,10 +154,21 @@ int main(int argc, char **argv){
     if(loaded==NULL) logger(DEBUG, "the loaded value is null");
 
     readObjValues(loaded);
-    if(mallocTheVertices()!= 0 ) logger(WARNING, "Malloc of vertices returned !=0!");
+
+    if(mallocTheVertices() != 0 ) logger(WARNING, "Malloc of vertices returned != 0!");
+    if(mallocTheColour() !=0)  logger(WARNING, "Malloc of colours returned != 0!");
+    if(mallocTheVNormal() !=0)  logger(WARNING, "Malloc of VNormal returned != 0!");
     
     seedColour();
     
+    Mat4 modelScale = mat4_scale(100, 100, 100);
+    Mat4 translate = mat4_translate(0,100,600);
+
+
+    Vec3 toLight = vec3_normalize(vec3_scalar(lightSource, -1.0f));
+    
+
+
     while(!WindowShouldClose()){
         transformationMatrix = mat4_multiply(  
         mat4_rotate_y(GetTime()), mat4_rotate_x(1.4));
@@ -130,8 +176,6 @@ int main(int argc, char **argv){
         // if (rotationEnabled) prepareRotationMatrix();
         for(int i=0; i<vertexCount; i++){
 
-            Mat4 modelScale = mat4_scale(100, 100, 100);
-            Mat4 translate = mat4_translate(0,100,600);
             centreOfMass= getCentreMass(vertices, vertexCount);
             Vec4 v4 = vec3_to_vec4(vertices[i]);
             v4 = mat4_mul_vec4(translationToCentre, v4);
@@ -144,31 +188,65 @@ int main(int argc, char **argv){
             projectedVertexToDraw[i] = project(v3,80);
             depthVertices[i] = v3;
         }
+
+        memset(vNormal, 0, vertexCount * sizeof(Vec3));
+
         for(int i=0; i<faceCount;i++){
-            // logger(DEBUG, "The indices of the triangles are as follows{%d, %d, %d}", triangleIndices[i][0], triangleIndices[i][1],triangleIndices[i][2]);
+            int i0 = triangleIndices[i][0];
+            int i1 = triangleIndices[i][1];
+            int i2 = triangleIndices[i][2];
+
+            Vec3 n = getNormalVec3(depthVertices[i0],depthVertices[i1],depthVertices[i2]);
+
+            vNormal[i0] = vec3_add(vNormal[i0], n);
+            vNormal[i1] = vec3_add(vNormal[i1], n);
+            vNormal[i2] = vec3_add(vNormal[i2], n);
+
+
+            
+            
+        }
+        
+        for(int v=0; v<vertexCount;v++){
+            Vec3 n = vec3_normalize(vNormal[v]);
+            float diffuse = vec3_dot(n, toLight);
+            if (diffuse<=0) diffuse = 0;
+            vBrighness[v] = ambient + (1.0f - ambient) * diffuse;
+
+            projectedVertexToDraw[v].brightness = vBrighness[v];
+        }
+        
+
+        for(int i=0; i<faceCount;i++){
+            // logger(DEBUG, "The indices of the triangles are as follows{%036480304375190d, %d, %d}", triangleIndices[i][0], triangleIndices[i][1],triangleIndices[i][2]);
             // if(i<vertexCount)
             //     logger_vec2(DEBUG, "the values are as follows: %f, %f", projectedVertexToDraw[i].point);
             Vec3 A, B, C;
-            A = depthVertices[triangleIndices[i][0]];
-            B = depthVertices[triangleIndices[i][1]];
-            C = depthVertices[triangleIndices[i][2]];
+            int i0 = triangleIndices[i][0];
+            int i1 = triangleIndices[i][1];
+            int i2 = triangleIndices[i][2];
+            A = depthVertices[i0];
+            B = depthVertices[i1];
+            C = depthVertices[i2];
+
             float facingValue = getFacing(A,B,C);
-            Vec3 normalizedNormal = getNormalizedNormalVec3(A,B,C);
-            // logger_vec3(DEBUG, "the values for the normalized normal are as follows: %f, %f, %f", normalizedNormal);
-            brightness[i] = vec3_dot(normalizedNormal, (Vec3){-lightSource.x, -lightSource.y, -lightSource.z});
-            if(brightness[i]<0) brightness[i] = -brightness[i];
-            // logger(DEBUG, "the value of the brighness is:%f", brightness[i]);
-            float rVal =getRandomColourValue() * brightness[i];
-            float gVal= getRandomColourValue() * brightness[i];
-            float bVal= getRandomColourValue() * brightness[i];
-            // logger(DEBUG, "the vlue of the colours are : r: %f, g: %f, b:%f", rVal,gVal,bVal);
-            col[i] = (Color){rVal, gVal, bVal, 255};
+
+            
+            
+
+            float rValf = rVal[i]; 
+            float gValf  = gVal[i];
+            float bValf = bVal[i];
+
+
+            // logger(DEBUG, "the vlue of the colours are : r: %f, g: %f, b:%f", rValf,gValf,bValf);
             if(facingValue>=0)
-                drawFace(projectedVertexToDraw,triangleIndices[i],col[i]);
+                drawFace(projectedVertexToDraw,triangleIndices[i],(Color){rValf, gValf, bValf, 255});
             
             
         }
         
         rlDrawingAPI();
     }
+
 }
