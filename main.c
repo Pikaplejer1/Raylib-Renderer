@@ -31,9 +31,9 @@ void seedColour(){
     int g=255;
     int b=255;
     for(int i=0; i<faceCount; i++){
-        // r = rand()%255+1;
-        // g = rand()%255+1;
-        // b = rand()%255+1;
+        r = rand()%255+1;
+        g = rand()%255+1;
+        b = rand()%255+1;
         rVal[i] = r;
         gVal[i] = g;
         bVal[i] = b;
@@ -48,10 +48,15 @@ void envSetup(){
     innitImg();
     srand(time(NULL)); 
     setTransformationToIdentity();
+    globalVariablesInit();
 }
 
 
 int counter =0; 
+
+void globalVariablesInit(){
+    toLight = vec3_normalize(vec3_scalar(lightSource, -1.0f));
+}
 
 int loadFile(char* filename, obj** loaded){
     int result = getObjectFileFromName(filename, loaded);
@@ -150,7 +155,7 @@ int main(int argc, char **argv){
     envSetup();
     
     obj* loaded = NULL;
-    loadFile(".obj/utah_teapot.obj", &loaded);
+    loadFile(".obj/testCube.obj", &loaded);
     if(loaded==NULL) logger(DEBUG, "the loaded value is null");
 
     readObjValues(loaded);
@@ -165,7 +170,6 @@ int main(int argc, char **argv){
     Mat4 translate = mat4_translate(0,100,600);
 
 
-    Vec3 toLight = vec3_normalize(vec3_scalar(lightSource, -1.0f));
     
 
 
@@ -200,6 +204,7 @@ int main(int argc, char **argv){
 
             vNormal[i0] = vec3_add(vNormal[i0], n);
             vNormal[i1] = vec3_add(vNormal[i1], n);
+
             vNormal[i2] = vec3_add(vNormal[i2], n);
 
 
@@ -211,9 +216,10 @@ int main(int argc, char **argv){
             Vec3 n = vec3_normalize(vNormal[v]);
             float diffuse = vec3_dot(n, toLight);
             if (diffuse<=0) diffuse = 0;
-            vBrighness[v] = ambient + (1.0f - ambient) * diffuse;
 
-            projectedVertexToDraw[v].brightness = vBrighness[v];
+            projectedVertexToDraw[v].brightness = ambient + (1.0f - ambient) * diffuse;
+            projectedVertexToDraw[v].normal = n;
+            projectedVertexToDraw[v].viewPos = depthVertices[v];
         }
         
 
@@ -231,17 +237,12 @@ int main(int argc, char **argv){
 
             float facingValue = getFacing(A,B,C);
 
-            
-            
 
-            float rValf = rVal[i]; 
-            float gValf  = gVal[i];
-            float bValf = bVal[i];
 
 
             // logger(DEBUG, "the vlue of the colours are : r: %f, g: %f, b:%f", rValf,gValf,bValf);
             if(facingValue>=0)
-                drawFace(projectedVertexToDraw,triangleIndices[i],(Color){rValf, gValf, bValf, 255});
+                drawFace(projectedVertexToDraw,triangleIndices[i],(Color){70, 130, 180, 255});
             
             
         }

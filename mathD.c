@@ -352,3 +352,13 @@ Vec3 getCentreMass(Vec3* A, int n){
     centre = (Vec3){centre.x/n, centre.y/n, centre.z/n};
     return centre;
 }
+
+
+Vec3 vec3_lerp(Vec3 A, Vec3 B, float t){
+    Vec3 lerped;
+    lerped.x = A.x+t*(B.x-A.x);
+    lerped.y = A.y+t*(B.y-A.y);
+    lerped.z = A.z+t*(B.z-A.z);
+
+    return lerped;
+}

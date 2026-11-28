@@ -18,3 +18,6 @@ extern Vec3 cameraPos;
 extern Vec3 lightSource;
 
 extern float ambient;
+extern Vec3 toLight;
+extern float ks;
+extern float shininess;

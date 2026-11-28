@@ -25,6 +25,8 @@ typedef struct
     Vec2 point;
     float depth;
     float brightness;
+    Vec3 normal;
+    Vec3 viewPos;
 } ProjectedVertex;
 
 
@@ -121,4 +123,5 @@ float getFacing(Vec3 A, Vec3 B, Vec3 C);
 Vec3 getCentreMass(Vec3* A, int n);
 
 
-Vec3 getAverageXVec3(Vec3 A);
+Vec3 vec3_lerp(Vec3 A, Vec3 B, float t);
+

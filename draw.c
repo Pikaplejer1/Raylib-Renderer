@@ -189,20 +189,37 @@ void drawFilledTriangle(ProjectedVertex APoint, ProjectedVertex BPoint, Projecte
     float Bb = BPoint.brightness;
     float Cb = CPoint.brightness;
 
+    Vec3 AnZ = vec3_scalar(APoint.normal,  AinvZ);
+    Vec3 BnZ = vec3_scalar(BPoint.normal,  BinvZ);
+    Vec3 CnZ = vec3_scalar(CPoint.normal,  CinvZ);
+
+    Vec3 ApZ = vec3_scalar(APoint.viewPos, AinvZ);
+    Vec3 BpZ = vec3_scalar(BPoint.viewPos, BinvZ);
+    Vec3 CpZ = vec3_scalar(CPoint.viewPos, CinvZ);
+        
+
+
+
     if (A.y > B.y) { 
         Vec2 tmp=A; A=B; B=tmp;
         float ftmp=AinvZ; AinvZ=BinvZ; BinvZ=ftmp;
         float tmpB = Ab; Ab = Bb; Bb=tmpB;
+        Vec3 tmpNZ = AnZ; AnZ = BnZ; BnZ = tmpNZ;
+        Vec3 temPZ = ApZ; ApZ = BpZ; BpZ = temPZ;
     }
     if (B.y > C.y) { 
         Vec2 tmp=B; B=C; C=tmp; 
         float ftmp=BinvZ; BinvZ=CinvZ; CinvZ=ftmp;
         float tmpB=Bb; Bb= Cb; Cb=tmpB;
+        Vec3 tmpNZ = BnZ; BnZ = CnZ; CnZ = tmpNZ;
+        Vec3 tmpPZ = BpZ; BpZ = CpZ; CpZ = tmpPZ;
     }
     if (A.y > B.y) { 
         Vec2 tmp=A; A=B; B=tmp; 
         float ftmp=AinvZ; AinvZ=BinvZ; BinvZ=ftmp;
         float tmpB=Ab; Ab=Bb; Bb=tmpB;
+        Vec3 tmpNZ = AnZ; AnZ = BnZ; BnZ = tmpNZ;
+        Vec3 tmpPZ = ApZ; ApZ = BpZ; BpZ = tmpPZ;
     }
 
     int y0 = ceilf(A.y);
@@ -226,19 +243,44 @@ void drawFilledTriangle(ProjectedVertex APoint, ProjectedVertex BPoint, Projecte
         float bAC =Ab+tAC*(Cb-Ab);
         float bAB =Ab+tAB*(Bb-Ab);
 
+        Vec3 nAC = vec3_lerp(AnZ,CnZ,tAC);
+        Vec3 nAB = vec3_lerp(AnZ,BnZ,tAB);
+
+        Vec3 pAC = vec3_lerp(ApZ, CpZ,tAC);
+        Vec3 pAB = vec3_lerp(ApZ,BpZ, tAB);
+
+
         float xStart, invZStart, xEnd, invZEnd;
         float bStart, bEnd;
+        Vec3 nStart, nEnd;
+        Vec3 pStart, pEnd;
         if (xAC < xAB) {
             xStart = xAC; invZStart = zAC;
             xEnd   = xAB; invZEnd   = zAB;
+
             bStart = bAC;
             bEnd = bAB;
+
+            nStart = nAC;
+            nEnd = nAB;
+
+            pStart = pAC;
+            pEnd = pAB;
+
         } else {
             xStart = xAB; invZStart = zAB;
             xEnd   = xAC; invZEnd   = zAC;
             bStart = bAB;
             bEnd = bAC;
+
+            nStart = nAB;
+            nEnd = nAC;
+
+            pStart = pAB;
+            pEnd =  pAC;
+
         }
+
         int xStartInt = ceilf(xStart);
         int xEndInt = floorf(xEnd);
         
@@ -251,9 +293,31 @@ void drawFilledTriangle(ProjectedVertex APoint, ProjectedVertex BPoint, Projecte
             
             float invZ = invZStart + t * (invZEnd - invZStart);
             float z = 1.0f/invZ;
-            float b= bStart +t *(bEnd-bStart);
-            if(b<0) b=0; if(b>1) b=1;
-            Color px = (Color){fillCol.r *b, fillCol.g *b, fillCol.b*b, 255};
+
+            Vec3 nz = vec3_lerp(nStart, nEnd, t);
+            Vec3 N = vec3_normalize( vec3_scalar(nz, 1/invZ));
+            Vec3 P = vec3_scalar(vec3_lerp(pStart, pEnd, t), 1/invZ);
+
+
+            
+
+            float diffuse = MAX(0,vec3_dot(N, toLight));
+            float brighntess = ambient +(1-ambient)*diffuse;
+            if(brighntess<0) brighntess=0; if(brighntess>1) brighntess=1;
+
+
+            Vec3 V = vec3_normalize(vec3_minus(cameraPos,P));
+            float ndl = vec3_dot(N,toLight);
+            Vec3 R =vec3_minus(vec3_scalar(N,2*ndl),toLight);
+            float spec = (diffuse>0) ? powf(MAX(0,vec3_dot(R,V)),shininess): 0;
+            float r = fillCol.r * brighntess + 255.0f * ks * spec;
+            float g = fillCol.g * brighntess + 255.0f * ks * spec;
+            float b = fillCol.b * brighntess + 255.0f * ks * spec;
+            
+
+
+            Color px = (Color){r *brighntess, g *brighntess,b*brighntess, 255};
+            // Color px = fillCol;
             writeDepthPixel((Vec2){x,y}, z, px);
         }
     }
@@ -261,36 +325,61 @@ void drawFilledTriangle(ProjectedVertex APoint, ProjectedVertex BPoint, Projecte
     // dół: krótka krawędź B->C, długa krawędź A->C
     for (int y = y1; y < y2; y++) {
         float tAC = (C.y - A.y != 0) ? (y - A.y) / (C.y - A.y) : 0;
-        float tCb = (C.y - B.y != 0) ? (y - B.y) / (C.y - B.y) : 0;
+        float tBC = (C.y - B.y != 0) ? (y - B.y) / (C.y - B.y) : 0;
 
         if(tAC < 0.0f) tAC = 0.0f; if(tAC > 1.0f) tAC = 1.0f;
-        if(tCb < 0.0f) tCb = 0.0f; if(tCb > 1.0f) tCb = 1.0f;
+        if(tBC < 0.0f) tBC = 0.0f; if(tBC > 1.0f) tBC = 1.0f;
 
         float xAC = A.x + tAC * (C.x - A.x);
-        float xCb = B.x + tCb * (C.x - B.x);
+        float xBC = B.x + tBC * (C.x - B.x);
 
         float zAC = AinvZ + tAC * (CinvZ - AinvZ);
-        float zCb = BinvZ + tCb * (CinvZ - BinvZ);
+        float zBC = BinvZ + tBC * (CinvZ - BinvZ);
 
         /* float bAC = Ab + tAC * (Cb - Ab);
         float bAB = Ab + tAB * (Bb - Ab);*/
 
         float bAC = Ab+tAC*(Cb-Ab);
-        float bCb = Bb+tCb*(Cb-Bb);
+        float bBC = Bb+tBC*(Cb-Bb);
+
+        Vec3 nAC = vec3_lerp(AnZ, CnZ, tAC);
+        Vec3 nBC = vec3_lerp(BnZ, CnZ, tBC);
+
+        Vec3 pAC = vec3_lerp(ApZ, CpZ, tAC);
+        Vec3 pBC = vec3_lerp(BpZ, CpZ, tBC);
+
         
         float xStart, invZStart, xEnd, invZEnd;
         float bStart, bEnd;
 
-        if (xAC < xCb) {
+        Vec3 nStart, nEnd;
+        Vec3 pStart, pEnd;
+
+        if (xAC < xBC) {
             xStart = xAC; invZStart = zAC;
-            xEnd   = xCb; invZEnd   = zCb;
+            xEnd   = xBC; invZEnd   = zBC;
             bStart = bAC;
-            bEnd= bCb;
+            bEnd= bBC;
+
+            nStart = nAC;
+            nEnd = nBC;
+
+            pStart = pAC;
+            pEnd = pBC;
+
+
+
         } else {
-            xStart = xCb; invZStart = zCb;
+            xStart = xBC; invZStart = zBC;
             xEnd   = xAC; invZEnd   = zAC;
-            bStart = bCb;
+            bStart = bBC;
             bEnd = bAC;
+
+            nStart =nBC;
+            nEnd = nAC;
+
+            pStart = pBC;
+            pEnd = pAC;
         }
         
         int xStartInt = ceilf(xStart);
@@ -301,12 +390,34 @@ void drawFilledTriangle(ProjectedVertex APoint, ProjectedVertex BPoint, Projecte
 
             if(t < 0.0f) t = 0.0f; 
             if(t > 1.0f) t = 1.0f;
-
+            
             float invZ = invZStart + t * (invZEnd - invZStart);
             float z = 1.0f/invZ;
-            float b = bStart+t*(bEnd-bStart);
-            if(b<0) b=0; if(b>1) b=1;
-            Color px = (Color){fillCol.r *b, fillCol.g *b, fillCol.b*b, 255};
+
+
+            
+            Vec3 nz = vec3_lerp(nStart, nEnd, t);
+            Vec3 N = vec3_normalize( vec3_scalar(nz, 1/invZ));
+            Vec3 P = vec3_scalar(vec3_lerp(pStart, pEnd, t), 1/invZ);
+
+
+
+            float diffuse = MAX(0,vec3_dot(N, toLight));
+            float brighntess = ambient +(1-ambient)*diffuse;
+            if(brighntess<0) brighntess=0; if(brighntess>1) brighntess=1;
+
+            Vec3 V = vec3_normalize(vec3_minus(cameraPos,P));
+            float ndl = vec3_dot(N,toLight);
+            Vec3 R =vec3_minus(vec3_scalar(N,2*ndl),toLight);
+            float spec = (diffuse>0) ? powf(MAX(0,vec3_dot(R,V)),shininess): 0;
+            float r = fillCol.r * brighntess + 255.0f * ks * spec;
+            float g = fillCol.g * brighntess + 255.0f * ks * spec;
+            float b = fillCol.b * brighntess + 255.0f * ks * spec;
+
+
+
+            Color px = (Color){r *brighntess, g *brighntess,b*brighntess, 255};
+            // Color px = fillCol;
             writeDepthPixel((Vec2){x,y}, z, px);
         }
     }

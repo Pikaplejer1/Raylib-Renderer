@@ -1,1 +1,2 @@
 void setTransformationToIdentity();
+void globalVariablesInit();
