@@ -5,7 +5,7 @@ RAYLIB_PATH := /C/raylib/raylib/src
 
 SANITIZE := -fsanitize=address -g
 CC := gcc 
-CFLAGS  := -Wall -std=c99 -Wno-missing-braces -Wno-unused-variable -O2
+CFLAGS  := -Wall -std=c99 -Wno-missing-braces -Wno-unused-variable -O2 -flto
 LDLIBS := -lraylib  -lm
 
 ARGS = 

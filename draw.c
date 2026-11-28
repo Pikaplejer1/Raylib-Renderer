@@ -309,7 +309,12 @@ void drawFilledTriangle(ProjectedVertex APoint, ProjectedVertex BPoint, Projecte
             Vec3 V = vec3_normalize(vec3_minus(cameraPos,P));
             float ndl = vec3_dot(N,toLight);
             Vec3 R =vec3_minus(vec3_scalar(N,2*ndl),toLight);
-            float spec = (diffuse>0) ? powf(MAX(0,vec3_dot(R,V)),shininess): 0;
+
+            float rv = MAX(0,vec3_dot(R,V));
+            float spec = (rv>0.7f)?powf(rv,shininess):0;
+
+
+
             float r = fillCol.r * brighntess + 255.0f * ks * spec;
             float g = fillCol.g * brighntess + 255.0f * ks * spec;
             float b = fillCol.b * brighntess + 255.0f * ks * spec;

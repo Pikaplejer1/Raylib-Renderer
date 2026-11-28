@@ -43,7 +43,7 @@ void seedColour(){
 
 void envSetup(){
     InitWindow(SCREEN_WIDTH,SCREEN_HEIGHT, "atari brakeout type shit ");
-    SetTargetFPS(144);
+    SetTargetFPS(0);
     innitAllBuffers(); // innit frame buffer and z buffer 
     innitImg();
     srand(time(NULL)); 
@@ -155,7 +155,7 @@ int main(int argc, char **argv){
     envSetup();
     
     obj* loaded = NULL;
-    loadFile(".obj/testCube.obj", &loaded);
+    loadFile(".obj/utah_teapot.obj", &loaded);
     if(loaded==NULL) logger(DEBUG, "the loaded value is null");
 
     readObjValues(loaded);
@@ -170,10 +170,10 @@ int main(int argc, char **argv){
     Mat4 translate = mat4_translate(0,100,600);
 
 
-    
-
-
+    int frames=0;
+    float accumulatedMs=0;
     while(!WindowShouldClose()){
+        double t0 = GetTime();
         transformationMatrix = mat4_multiply(  
         mat4_rotate_y(GetTime()), mat4_rotate_x(1.4));
 
@@ -246,8 +246,14 @@ int main(int argc, char **argv){
             
             
         }
-        
+        double t1 = GetTime();
         rlDrawingAPI();
+        accumulatedMs += (t1 - t0) * 1000.0;
+        frames++;
+        if (frames == 120) {
+            logger(INFO, "avg %f ms/frame", accumulatedMs / frames);
+            accumulatedMs = 0.0;  frames = 0;
+        }
     }
 
 }
